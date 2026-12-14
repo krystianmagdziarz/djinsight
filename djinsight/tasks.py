@@ -17,8 +17,11 @@ _redis_client = None
 
 
 def _get_redis_client():
-    """Lazy initialization of Redis client. Returns None if Redis unavailable."""
+    """Lazy initialization of Redis client. Returns None if Redis unavailable
+    or disabled (USE_REDIS=False - views are then written straight to the DB)."""
     global _redis_client
+    if not djinsight_settings.USE_REDIS:
+        return None
     if _redis_client is None:
         try:
             from djinsight.providers.redis import RedisProvider
@@ -156,6 +159,9 @@ def process_page_views(
     """
     batch_size = batch_size or djinsight_settings.PROCESS_BATCH_SIZE
     max_records = max_records or djinsight_settings.PROCESS_MAX_RECORDS
+    if not djinsight_settings.USE_REDIS:
+        logger.debug("USE_REDIS is disabled, nothing to process from Redis")
+        return 0
     redis_client = _get_redis_client()
     if not redis_client:
         logger.error("Redis client not available")
